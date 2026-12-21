@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ürün Fiyat Karşılaştırıcı</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .winner-card {
+      border-color: #10b981;
+      box-shadow: 0 10px 30px -10px rgba(16, 185, 129, 0.22);
+    }
+    .toast-enter {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <!-- Üst Başlık -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="shopping-bag" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">Ürün Fiyat Karşılaştırıcı</h1>
+          <p class="text-sm text-slate-500">İstediğin herhangi bir ürün linkini ekle, ucuz olanı gör ve fiyat değişimlerini takip et.</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-add-product" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          Yeni Ürün Ekle
+        </button>
+        <button id="btn-refresh-live" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition shadow-sm">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          Şimdi Kontrol Et
+        </button>
+        <button id="btn-load-sample" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition">
+          <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+          İlk Fiyatları Yükle
+        </button>
+        <button id="btn-export-json" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          Dışa Aktar
+        </button>
+        <label class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+          İçe Aktar
+          <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <button id="btn-reset-all" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          Temizle
+        </button>
+      </div>
+    </header>
+
+    <!-- Kategori Filtreleri -->
+    <nav id="category-filters" class="flex flex-wrap items-center gap-2" aria-label="Kategori filtresi">
+      <!-- Dinamik doldurulur -->
+    </nav>
+
+    <!-- Karşılaştırma Özeti Banner -->
+    <section id="verdict-banner" class="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 shadow-sm transition-all">
+      <!-- Dinamik doldurulur -->
+    </section>
+
+    <!-- Bilgi Şeridi -->
+    <div class="flex items-start gap-3 rounded-2xl bg-blue-50 border border-blue-100 px-4 py-3 text-xs sm:text-sm text-blue-900">
+      <i data-lucide="info" class="w-4 h-4 text-blue-600 mt-0.5 shrink-0"></i>
+      <p>
+        Ayakkabı, elektronik, giyim veya ev ürünü fark etmeksizin istediğin kadar link ekleyebilirsin. Mağaza adı linkten otomatik algılanır; fiyatları kartlardaki <strong>Fiyatı Güncelle</strong> butonuyla ya da indirdiğin otomatik takip paketindeki <strong>update_prices.py</strong> ile güncelleyebilirsin.
+      </p>
+    </div>
+
+    <!-- Ürün Kartları -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-5" id="products-grid">
+      <!-- Dinamik doldurulur -->
+    </section>
+
+    <!-- Fiyat Geçmişi Grafiği ve Tablo -->
+    <section class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+      <!-- Grafik -->
+      <div class="lg:col-span-3 rounded-2xl bg-white border border-slate-200 p-5 shadow-sm flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold text-slate-900">Fiyat Değişim Grafiği</h2>
+            <p class="text-xs text-slate-500">Yapılan her fiyat güncellemesi burada çizgi olarak görünür.</p>
+          </div>
+          <span id="chart-count-badge" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">0 kayıt</span>
+        </div>
+        <div class="relative h-64 w-full">
+          <canvas id="price-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Güncelleme Geçmişi -->
+      <div class="lg:col-span-2 rounded-2xl bg-white border border-slate-200 p-5 shadow-sm flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-base font-semibold text-slate-900">Güncelleme Kayıtları</h2>
+          <button id="btn-clear-history" type="button" class="text-xs font-medium text-slate-500 hover:text-rose-600 transition">Geçmişi Sil</button>
+        </div>
+        <div id="history-list" class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+          <!-- Dinamik doldurulur -->
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Yeni Ürün Ekleme Modal -->
+  <div id="add-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-white shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Yeni Ürün Ekle</h3>
+          <p class="text-sm text-slate-500 mt-0.5">Herhangi bir mağaza linki ve ürün bilgisini kaydet.</p>
+        </div>
+        <button id="add-modal-close" type="button" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="add-modal-form" class="space-y-3.5">
+        <div class="space-y-1">
+          <label for="add-url" class="block text-sm font-medium text-slate-700">Ürün Linki (URL)</label>
+          <input id="add-url" type="url" placeholder="https://www.trendyol.com/... veya herhangi bir mağaza" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:border-slate-900" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="add-name" class="block text-sm font-medium text-slate-700">Ürün Adı</label>
+            <input id="add-name" type="text" required placeholder="Örn: AirPods Pro 2 / Ceket" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:border-slate-900" />
+          </div>
+          <div class="space-y-1">
+            <label for="add-price" class="block text-sm font-medium text-slate-700">Fiyat (TL)</label>
+            <input id="add-price" type="text" inputmode="decimal" required placeholder="Örn: 1499,90" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:border-slate-900" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="add-store" class="block text-sm font-medium text-slate-700">Mağaza</label>
+            <input id="add-store" type="text" placeholder="Linkten otomatik dolar" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:border-slate-900" />
+          </div>
+          <div class="space-y-1">
+            <label for="add-category" class="block text-sm font-medium text-slate-700">Kategori</label>
+            <input id="add-category" type="text" list="category-suggestions" placeholder="Örn: Elektronik, Giyim, Genel" value="Genel" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:border-slate-900" />
+            <datalist id="category-suggestions">
+              <option value="Ayakkabı"></option>
+              <option value="Elektronik"></option>
+              <option value="Giyim"></option>
+              <option value="Ev & Yaşam"></option>
+              <option value="Kozmetik"></option>
+              <option value="Genel"></option>
+            </datalist>
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <label for="add-note" class="block text-sm font-medium text-slate-700">Not (isteğe bağlı)</label>
+          <input id="add-note" type="text" placeholder="Örn: Renk, beden, kargo durumu, indirim kodu" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:border-slate-900" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="add-modal-cancel" type="button" class="px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 transition">Vazgeç</button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition">Ürünü Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Fiyat Güncelleme Modal -->
+  <div id="update-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Fiyatı Güncelle</h3>
+          <p id="modal-product-title" class="text-sm text-slate-500 mt-0.5"></p>
+        </div>
+        <button id="modal-close" type="button" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="modal-form" class="space-y-4">
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-between text-sm">
+          <span class="text-slate-500">Mevcut Fiyat</span>
+          <span id="modal-current-price" class="font-semibold text-slate-900">-</span>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="modal-new-price" class="block text-sm font-medium text-slate-700">Yeni Fiyat (TL)</label>
+          <input id="modal-new-price" type="text" inputmode="decimal" placeholder="Örn: 2199,90" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:border-slate-900" />
+          <p id="modal-diff-preview" class="text-xs font-medium min-h-4"></p>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="modal-note" class="block text-sm font-medium text-slate-700">Not (isteğe bağlı)</label>
+          <input id="modal-note" type="text" placeholder="Örn: Sepette indirim, kupon uygulandı" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:border-slate-900" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="modal-cancel" type="button" class="px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 transition">Vazgeç</button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition">Kaydet ve Karşılaştır</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Bildirim Alanı -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    const STORAGE_KEY = 'urun_fiyat_karsilastirici_v1';
+
+    const CHART_COLORS = [
+      { border: '#4f46e5', bg: 'rgba(79, 70, 229, 0.12)', chip: 'bg-indigo-100 text-indigo-700' },
+      { border: '#0891b2', bg: 'rgba(8, 145, 178, 0.12)', chip: 'bg-cyan-100 text-cyan-700' },
+      { border: '#e11d48', bg: 'rgba(225, 29, 72, 0.12)', chip: 'bg-rose-100 text-rose-700' },
+      { border: '#d97706', bg: 'rgba(217, 119, 6, 0.12)', chip: 'bg-amber-100 text-amber-700' },
+      { border: '#7c3aed', bg: 'rgba(124, 58, 237, 0.12)', chip: 'bg-violet-100 text-violet-700' },
+      { border: '#059669', bg: 'rgba(5, 150, 105, 0.12)', chip: 'bg-emerald-100 text-emerald-700' }
+    ];
+
+    const STORE_DOMAINS = [
+      { match: 'trendyol.com', name: 'Trendyol' },
+      { match: 'hepsiburada.com', name: 'Hepsiburada' },
+      { match: 'amazon.com', name: 'Amazon' },
+      { match: 'n11.com', name: 'n11' },
+      { match: 'vatanbilgisayar.com', name: 'Vatan Bilgisayar' },
+      { match: 'mediamarkt.com', name: 'MediaMarkt' },
+      { match: 'teknosa.com', name: 'Teknosa' },
+      { match: 'apple.com', name: 'Apple' },
+      { match: 'nike.com', name: 'Nike' },
+      { match: 'adidas.com', name: 'Adidas' },
+      { match: 'puma.com', name: 'Puma' },
+      { match: 'newbalance.com', name: 'New Balance' },
+      { match: 'boyner.com', name: 'Boyner' },
+      { match: 'sportive.com', name: 'Sportive' },
+      { match: 'korayspor.com', name: 'Korayspor' },
+      { match: 'superstep.com', name: 'SuperStep' },
+      { match: 'sneaksup.com', name: 'Sneaks Up' },
+      { match: 'flo.com', name: 'FLO' },
+      { match: 'decathlon.com', name: 'Decathlon' },
+      { match: 'barcin.com', name: 'Barçın' },
+      { match: 'intersport.com', name: 'Intersport' },
+      { match: 'zara.com', name: 'Zara' },
+      { match: 'pullandbear.com', name: 'Pull&Bear' },
+      { match: 'bershka.com', name: 'Bershka' },
+      { match: 'lcw.com', name: 'LC Waikiki' },
+      { match: 'defacto.com', name: 'DeFacto' },
+      { match: 'ikea.com', name: 'IKEA' },
+      { match: 'koctas.com', name: 'Koçtaş' },
+      { match: 'watsons.com', name: 'Watsons' },
+      { match: 'gratis.com', name: 'Gratis' },
+      { match: 'sephora.com', name: 'Sephora' },
+      { match: 'itopya.com', name: 'İtopya' },
+      { match: 'incehesap.com', name: 'İncehesap' }
+    ];
+
+    function createInitialState() {
+      const checkedAt = '2026-12-22T00:09:00+03:00';
+      return {
+        isSample: false,
+        nextId: 2,
+        products: [
+          {
+            id: 0,
+            name: 'Nike Court Vision Lo DH2987-100 Beyaz',
+            store: 'Trendyol (BUECKA)',
+            category: 'Ayakkabı',
+            url: 'https://www.trendyol.com/nike/court-vision-lo-dh2987-100-beyaz-erkek-ayakkabi-p-148319579?boutiqueId=61&merchantId=832720',
+            price: 3999,
+            previousPrice: null,
+            note: 'Ücretsiz kargo · Son 1 ürün (38 beden fiyatı)',
+            updatedAt: checkedAt
+          },
+          {
+            id: 1,
+            name: "Nike Air Force 1 '07 CW2288-111 Beyaz",
+            store: 'Sneaks Up',
+            category: 'Ayakkabı',
+            url: 'https://www.sneaksup.com/nike-air-force-1-07-cw2288-111-sneaker-p-66843',
+            price: 6374.15,
+            previousPrice: null,
+            note: 'Liste: 7.499,00 ₺ (%15 indirim) · 5.000 ₺ üzeri ücretsiz kargo',
+            updatedAt: checkedAt
+          }
+        ],
+        history: [
+          {
+            id: 'init-0',
+            productId: 0,
+            productName: 'Nike Court Vision Lo DH2987-100 Beyaz',
+            oldPrice: null,
+            newPrice: 3999,
+            note: 'Trendyol üzerinden ilk fiyat kaydı',
+            timestamp: checkedAt
+          },
+          {
+            id: 'init-1',
+            productId: 1,
+            productName: "Nike Air Force 1 '07 CW2288-111 Beyaz",
+            oldPrice: null,
+            newPrice: 6374.15,
+            note: 'Sneaks Up üzerinden ilk fiyat kaydı (%15 indirimli)',
+            timestamp: checkedAt
+          }
+        ]
+      };
+    }
+
+    function createEmptyState() {
+      return {
+        isSample: false,
+        nextId: 0,
+        products: [],
+        history: []
+      };
+    }
+
+    function normalizeState(raw) {
+      if (!raw || typeof raw !== 'object') return createInitialState();
+      // Eski "shoes" şemasını otomatik taşı
+      if (!Array.isArray(raw.products) && Array.isArray(raw.shoes)) {
+        const products = raw.shoes.map((s, idx) => ({
+          id: typeof s.id === 'number' ? s.id : idx,
+          name: s.name || s.label || `Ürün ${idx + 1}`,
+          store: s.store || '',
+          category: s.category || 'Ayakkabı',
+          url: s.url || '',
+          price: typeof s.price === 'number' ? s.price : null,
+          previousPrice: typeof s.previousPrice === 'number' ? s.previousPrice : null,
+          note: s.note || '',
+          updatedAt: s.updatedAt || null
+        }));
+        const history = Array.isArray(raw.history)
+          ? raw.history.map(h => ({
+              id: h.id || 'h-' + Math.random().toString(36).slice(2, 8),
+              productId: typeof h.productId === 'number' ? h.productId : (typeof h.shoeId === 'number' ? h.shoeId : 0),
+              productName: h.productName || h.shoeName || 'Ürün',
+              oldPrice: typeof h.oldPrice === 'number' ? h.oldPrice : null,
+              newPrice: typeof h.newPrice === 'number' ? h.newPrice : 0,
+              note: h.note || '',
+              timestamp: h.timestamp || new Date().toISOString()
+            }))
+          : [];
+        const maxId = products.reduce((m, p) => Math.max(m, p.id), -1);
+        return { isSample: false, nextId: maxId + 1, products, history };
+      }
+      if (!Array.isArray(raw.products)) return createInitialState();
+      const maxId = raw.products.reduce((m, p) => Math.max(m, Number(p.id) || 0), -1);
+      return {
+        isSample: false,
+        nextId: typeof raw.nextId === 'number' && raw.nextId > maxId ? raw.nextId : maxId + 1,
+        products: raw.products.map((p, idx) => ({
+          id: typeof p.id === 'number' ? p.id : idx,
+          name: p.name || '',
+          store: p.store || '',
+          category: (p.category || 'Genel').trim() || 'Genel',
+          url: p.url || '',
+          price: typeof p.price === 'number' ? p.price : null,
+          previousPrice: typeof p.previousPrice === 'number' ? p.previousPrice : null,
+          note: p.note || '',
+          updatedAt: p.updatedAt || null
+        })),
+        history: Array.isArray(raw.history) ? raw.history : []
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          return normalizeState(JSON.parse(raw));
+        }
+      } catch (e) {
+        console.warn('Depolama okunamadı:', e);
+      }
+      return createInitialState();
+    }
+
+    let syncSaveTimer = null;
+    function saveState(syncToServer = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Depolama yazılamadı:', e);
+      }
+      if (syncToServer) {
+        clearTimeout(syncSaveTimer);
+        syncSaveTimer = setTimeout(() => {
+          fetch('/api/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(state)
+          }).catch(() => {});
+        }, 300);
+      }
+    }
+
+    let state = loadState();
+    let selectedCategory = 'Tümü';
+    let priceChart = null;
+    let activeModalProductId = null;
+
+    function formatTRY(value) {
+      if (value === null || value === undefined || isNaN(value)) return '-';
+      return new Intl.NumberFormat('tr-TR', {
+        style: 'currency',
+        currency: 'TRY',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(value);
+    }
+
+    function formatPercent(pct) {
+      return '%' + pct.toFixed(1).replace('.', ',');
+    }
+
+    function parsePriceInput(raw) {
+      if (raw === null || raw === undefined) return null;
+      let s = String(raw).trim().replace(/[₺TLtl\s]/g, '');
+      if (!s) return null;
+      if (s.includes('.') && s.includes(',')) {
+        if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+          s = s.replace(/\./g, '').replace(',', '.');
+        } else {
+          s = s.replace(/,/g, '');
+        }
+      } else if (s.includes(',')) {
+        s = s.replace(',', '.');
+      } else if (/^\d+\.\d{3}$/.test(s)) {
+        s = s.replace('.', '');
+      }
+      const num = parseFloat(s);
+      if (isNaN(num) || num < 0) return null;
+      return Math.round(num * 100) / 100;
+    }
+
+    function detectStoreFromUrl(url) {
+      if (!url) return '';
+      try {
+        const parsed = new URL(url.startsWith('http') ? url : 'https://' + url);
+        const host = parsed.hostname.toLowerCase();
+        for (const item of STORE_DOMAINS) {
+          if (host.includes(item.match)) return item.name;
+        }
+        return host.replace(/^www\./, '').split('.')[0].replace(/^./, c => c.toUpperCase());
+      } catch {
+        return '';
+      }
+    }
+
+    function formatDateShort(iso) {
+      if (!iso) return 'Henüz güncellenmedi';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '-';
+      return new Intl.DateTimeFormat('tr-TR', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+      }).format(d);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function sanitizeUrl(url) {
+      if (!url) return '';
+      const trimmed = url.trim();
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      if (/^[a-z0-9.-]+\.[a-z]{2,}/i.test(trimmed)) return 'https://' + trimmed;
+      return '';
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-emerald-700 text-white',
+        error: 'bg-rose-700 text-white',
+        info: 'bg-slate-900 text-white'
+      };
+      el.className = `toast-enter pointer-events-auto rounded-xl px-4 py-2.5 text-sm font-medium shadow-lg ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => el.remove(), 220);
+      }, 2600);
+    }
+
+    function getVisibleProducts() {
+      if (selectedCategory === 'Tümü') return state.products;
+      return state.products.filter(p => (p.category || 'Genel') === selectedCategory);
+    }
+
+    function getComparison(products) {
+      const priced = products.filter(p => typeof p.price === 'number' && !isNaN(p.price) && p.price > 0);
+      if (priced.length === 0) {
+        return { ready: false, count: products.length, pricedCount: 0 };
+      }
+      if (priced.length === 1) {
+        return { ready: false, count: products.length, pricedCount: 1, single: priced[0] };
+      }
+      const sorted = [...priced].sort((a, b) => a.price - b.price);
+      const cheapest = sorted[0];
+      const priciest = sorted[sorted.length - 1];
+      const diff = priciest.price - cheapest.price;
+      if (diff === 0) {
+        return { ready: true, status: 'tie', diff: 0, pct: 0, cheapest, priciest, priced: sorted };
+      }
+      const pct = priciest.price > 0 ? (diff / priciest.price) * 100 : 0;
+      return { ready: true, status: 'winner', diff, pct, cheapest, priciest, priced: sorted };
+    }
+
+    function renderCategoryFilters() {
+      const nav = document.getElementById('category-filters');
+      const categories = ['Tümü'];
+      const seen = new Set(['Tümü']);
+      state.products.forEach(p => {
+        const cat = (p.category || 'Genel').trim() || 'Genel';
+        if (!seen.has(cat)) {
+          seen.add(cat);
+          categories.push(cat);
+        }
+      });
+
+      if (!seen.has(selectedCategory)) {
+        selectedCategory = 'Tümü';
+      }
+
+      nav.innerHTML = categories.map(cat => {
+        const active = cat === selectedCategory;
+        const count = cat === 'Tümü'
+          ? state.products.length
+          : state.products.filter(p => (p.category || 'Genel') === cat).length;
+        return `
+          <button type="button" data-category="${escapeHtml(cat)}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition border ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}">
+            <span>${escapeHtml(cat)}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}">${count}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderVerdict(visible, comp) {
+      const banner = document.getElementById('verdict-banner');
+
+      if (!comp.ready) {
+        banner.className = 'rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 shadow-sm transition-all';
+        const msg = comp.pricedCount === 0
+          ? 'Üstteki <strong>Yeni Ürün Ekle</strong> butonuyla istediğin mağazadan ürün linkleri ekleyip fiyatları karşılaştırmaya başlayabilirsin.'
+          : `Şu an bu görünümde <strong>${escapeHtml(comp.single.name || '1 ürün')}</strong> (${formatTRY(comp.single.price)}) var. Karşılaştırma için bir ürün daha ekle.`;
+        banner.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
+                <i data-lucide="scale" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="text-base sm:text-lg font-bold text-slate-900">Karşılaştırmaya hazır</h2>
+                <p class="text-sm text-slate-500 mt-0.5">${msg}</p>
+              </div>
+            </div>
+            <div class="text-xs font-medium text-slate-500 shrink-0">${visible.length} ürün listeleniyor</div>
+          </div>
+        `;
+        return;
+      }
+
+      if (comp.status === 'tie') {
+        banner.className = 'rounded-2xl bg-amber-50 border border-amber-200 p-5 sm:p-6 shadow-sm transition-all';
+        banner.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                <i data-lucide="equal" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <h2 class="text-lg sm:text-xl font-bold text-slate-900">Listelenen ürünler aynı fiyatta</h2>
+                <p class="text-sm text-amber-900/80 mt-0.5">Aradaki fiyat farkı <strong>0,00 ₺</strong> — her biri <strong>${formatTRY(comp.cheapest.price)}</strong>.</p>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs text-amber-800 uppercase tracking-wider font-semibold">Fiyat Farkı</div>
+              <div class="text-2xl font-extrabold text-amber-700">0,00 ₺</div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const maxPrice = comp.priciest.price;
+      const cheaperName = comp.cheapest.name.trim() || `Ürün ${comp.cheapest.id + 1}`;
+      const pricierName = comp.priciest.name.trim() || `Ürün ${comp.priciest.id + 1}`;
+      const barsHtml = comp.priced.map(p => {
+        const pct = maxPrice > 0 ? Math.max(8, Math.round((p.price / maxPrice) * 100)) : 50;
+        const isMin = p.id === comp.cheapest.id;
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-emerald-50">
+              <span class="truncate pr-2 font-medium">${escapeHtml(p.name.trim() || `Ürün ${p.id + 1}`)}</span>
+              <span class="font-bold tabular-nums shrink-0">${formatTRY(p.price)}</span>
+            </div>
+            <div class="h-2 rounded-full bg-white/20 overflow-hidden">
+              <div class="h-full rounded-full ${isMin ? 'bg-white' : 'bg-emerald-200/70'} transition-all duration-300" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      banner.className = 'rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white p-5 sm:p-6 shadow-md transition-all';
+      banner.innerHTML = `
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/20 text-white">
+                <i data-lucide="trophy" class="w-3.5 h-3.5"></i>
+                En Ucuz Ürün${selectedCategory !== 'Tümü' ? ` · ${escapeHtml(selectedCategory)}` : ''}
+              </span>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-black/20 text-white/95">${comp.priced.length} ürün karşılaştırılıyor</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">${escapeHtml(cheaperName)} daha ucuz</h2>
+            <p class="text-sm text-emerald-50">
+              En pahalı ürün (${escapeHtml(pricierName)}) ile arasında <strong>${formatTRY(comp.diff)}</strong> (${formatPercent(comp.pct)}) fark var.
+            </p>
+          </div>
+          <div class="flex sm:flex-col items-baseline sm:items-end justify-between gap-1 bg-white/12 rounded-2xl px-4 py-3 border border-white/15 shrink-0">
+            <span class="text-xs font-medium text-emerald-100 uppercase tracking-wider">Maks. Fark</span>
+            <span class="text-2xl sm:text-3xl font-extrabold tabular-nums">${formatTRY(comp.diff)}</span>
+            <span class="text-xs font-semibold text-emerald-100">%${comp.pct.toFixed(1).replace('.', ',')} tasarruf</span>
+          </div>
+        </div>
+        <div class="mt-5 pt-4 border-t border-white/15 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          ${barsHtml}
+        </div>
+      `;
+    }
+
+    function renderProductsGrid(visible, comp) {
+      const grid = document.getElementById('products-grid');
+      if (visible.length === 0) {
+        grid.innerHTML = `
+          <div class="md:col-span-2 text-center py-12 px-6 rounded-2xl bg-white border border-dashed border-slate-300 space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+              <i data-lucide="package-plus" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Henüz ürün eklenmedi</h3>
+              <p class="text-sm text-slate-500 mt-0.5">Herhangi bir mağazadan ürün linki kaydedip fiyatları hemen karşılaştırabilirsin.</p>
+            </div>
+            <button type="button" data-action="open-add" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              İlk Ürünü Ekle
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = visible.map((product, index) => {
+        const color = CHART_COLORS[index % CHART_COLORS.length];
+        const isWinner = comp.ready && comp.status === 'winner' && comp.cheapest.price === product.price;
+        const isTie = comp.ready && comp.status === 'tie';
+        const safeUrl = sanitizeUrl(product.url);
+
+        let statusBadge = '';
+        if (isWinner) {
+          statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800"><i data-lucide="badge-check" class="w-3.5 h-3.5"></i>En Ucuz</span>`;
+        } else if (isTie) {
+          statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">Eşit Fiyat</span>`;
+        } else if (comp.ready && comp.status === 'winner' && typeof product.price === 'number') {
+          statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">+${formatTRY(product.price - comp.cheapest.price)}</span>`;
+        }
+
+        let changeBadge = '';
+        if (typeof product.previousPrice === 'number' && typeof product.price === 'number' && product.previousPrice !== product.price) {
+          const delta = product.price - product.previousPrice;
+          if (delta < 0) {
+            changeBadge = `<span class="inline-flex items-center gap-0.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-lg"><i data-lucide="trending-down" class="w-3.5 h-3.5"></i>${formatTRY(Math.abs(delta))} düştü</span>`;
+          } else {
+            changeBadge = `<span class="inline-flex items-center gap-0.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-100 px-2 py-0.5 rounded-lg"><i data-lucide="trending-up" class="w-3.5 h-3.5"></i>${formatTRY(delta)} arttı</span>`;
+          }
+        }
+
+        return `
+          <article class="rounded-2xl bg-white border-2 ${isWinner ? 'winner-card border-emerald-500' : 'border-slate-200'} p-5 shadow-sm transition-all flex flex-col justify-between gap-4">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                  <span class="w-7 h-7 rounded-lg ${color.chip} text-xs font-extrabold flex items-center justify-center shrink-0">${index + 1}</span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-900/5 text-slate-700">${escapeHtml(product.category || 'Genel')}</span>
+                  ${product.store ? `<span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 truncate">${escapeHtml(product.store)}</span>` : ''}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${statusBadge}
+                  <button type="button" data-action="delete-product" data-id="${product.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Ürünü sil">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="rounded-xl bg-slate-50 border border-slate-200/80 px-4 py-3 flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Güncel Fiyat</div>
+                  <div class="text-2xl font-extrabold tabular-nums ${isWinner ? 'text-emerald-700' : 'text-slate-900'} mt-0.5">${formatTRY(product.price)}</div>
+                  <div class="flex items-center gap-2 mt-1 flex-wrap">
+                    ${changeBadge}
+                    <span class="text-[11px] text-slate-400">Son: ${formatDateShort(product.updatedAt)}</span>
+                  </div>
+                </div>
+                <button type="button" data-action="open-update" data-id="${product.id}" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition shrink-0">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                  Fiyatı Güncelle
+                </button>
+              </div>
+
+              <div class="space-y-3">
+                <div class="space-y-1">
+                  <label class="block text-xs font-medium text-slate-600" for="url-${product.id}">Ürün Linki (URL)</label>
+                  <div class="flex gap-2">
+                    <input id="url-${product.id}" data-field="url" data-id="${product.id}" type="url" value="${escapeHtml(product.url)}" placeholder="https://..." class="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900" />
+                    ${safeUrl ? `
+                      <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-3 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition shrink-0" title="Linki yeni sekmede aç">
+                        <i data-lucide="external-link" class="w-4 h-4"></i>
+                      </a>
+                    ` : ''}
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div class="space-y-1">
+                    <label class="block text-xs font-medium text-slate-600" for="name-${product.id}">Ürün Adı</label>
+                    <input id="name-${product.id}" data-field="name" data-id="${product.id}" type="text" value="${escapeHtml(product.name)}" placeholder="Ürün adı" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900" />
+                  </div>
+                  <div class="space-y-1">
+                    <label class="block text-xs font-medium text-slate-600" for="store-${product.id}">Mağaza</label>
+                    <input id="store-${product.id}" data-field="store" data-id="${product.id}" type="text" value="${escapeHtml(product.store)}" placeholder="Linkten otomatik dolar" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div class="space-y-1">
+                    <label class="block text-xs font-medium text-slate-600" for="category-${product.id}">Kategori</label>
+                    <input id="category-${product.id}" data-field="category" data-id="${product.id}" type="text" list="category-suggestions" value="${escapeHtml(product.category || 'Genel')}" placeholder="Örn: Elektronik" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900" />
+                  </div>
+                  <div class="space-y-1">
+                    <label class="block text-xs font-medium text-slate-600" for="note-${product.id}">Not</label>
+                    <input id="note-${product.id}" data-field="note" data-id="${product.id}" type="text" value="${escapeHtml(product.note)}" placeholder="Örn: Kargo ücretsiz, renk" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderHistory(visible) {
+      const container = document.getElementById('history-list');
+      const badge = document.getElementById('chart-count-badge');
+      const visibleIds = new Set(visible.map(p => p.id));
+      const filteredHistory = selectedCategory === 'Tümü'
+        ? state.history
+        : state.history.filter(h => visibleIds.has(h.productId));
+
+      badge.textContent = `${filteredHistory.length} kayıt`;
+
+      if (filteredHistory.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 px-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-slate-500 text-xs">
+            Henüz fiyat güncelleme kaydı yok. Ürün ekleyip fiyat güncellediğinde burada listelenir.
+          </div>
+        `;
+        return;
+      }
+
+      const items = [...filteredHistory].reverse();
+      container.innerHTML = items.map(entry => {
+        let deltaHtml = `<span class="text-[11px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">İlk fiyat</span>`;
+        if (typeof entry.oldPrice === 'number' && entry.oldPrice !== entry.newPrice) {
+          const diff = entry.newPrice - entry.oldPrice;
+          if (diff < 0) {
+            deltaHtml = `<span class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">↓ ${formatTRY(Math.abs(diff))}</span>`;
+          } else {
+            deltaHtml = `<span class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">↑ ${formatTRY(diff)}</span>`;
+          }
+        }
+        return `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-slate-800 truncate">${escapeHtml(entry.productName || `Ürün ${entry.productId + 1}`)}</span>
+              ${deltaHtml}
+            </div>
+            <div class="flex items-center justify-between gap-2 text-slate-600">
+              <span class="tabular-nums font-medium">
+                ${typeof entry.oldPrice === 'number' ? `<span class="line-through text-slate-400 mr-1">${formatTRY(entry.oldPrice)}</span>→ ` : ''}<strong class="text-slate-900">${formatTRY(entry.newPrice)}</strong>
+              </span>
+              <span class="text-[11px] text-slate-400 shrink-0">${formatDateShort(entry.timestamp)}</span>
+            </div>
+            ${entry.note ? `<p class="text-[11px] text-slate-500">${escapeHtml(entry.note)}</p>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderChart(visible) {
+      const ctx = document.getElementById('price-chart').getContext('2d');
+      const visibleIds = new Set(visible.map(p => p.id));
+      const sorted = [...state.history]
+        .filter(h => visibleIds.has(h.productId))
+        .sort((x, y) => new Date(x.timestamp) - new Date(y.timestamp));
+
+      const labels = sorted.length > 0 ? sorted.map(e => formatDateShort(e.timestamp)) : ['Başlangıç'];
+      const datasets = visible.map((product, idx) => {
+        const color = CHART_COLORS[idx % CHART_COLORS.length];
+        let lastVal = null;
+        const data = sorted.length > 0
+          ? sorted.map(e => {
+              if (e.productId === product.id) lastVal = e.newPrice;
+              return lastVal;
+            })
+          : [product.price];
+
+        return {
+          label: product.name.trim() || `Ürün ${idx + 1}`,
+          data,
+          borderColor: color.border,
+          backgroundColor: color.bg,
+          borderWidth: 2.5,
+          tension: 0.25,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          spanGaps: true
+        };
+      });
+
+      if (priceChart) {
+        priceChart.destroy();
+      }
+
+      priceChart = new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { usePointStyle: true, boxWidth: 8, font: { size: 12, family: 'Inter, sans-serif' } }
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const val = ctx.parsed.y;
+                  return val === null || val === undefined ? `${ctx.dataset.label}: -` : `${ctx.dataset.label}: ${formatTRY(val)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: false,
+              ticks: {
+                callback: (val) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val) + ' ₺',
+                font: { size: 11 }
+              },
+              grid: { color: 'rgba(148, 163, 184, 0.2)' }
+            },
+            x: {
+              ticks: { maxRotation: 0, autoSkip: true, font: { size: 11 } },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    function renderAll() {
+      const visible = getVisibleProducts();
+      const comp = getComparison(visible);
+      renderCategoryFilters();
+      renderVerdict(visible, comp);
+      renderProductsGrid(visible, comp);
+      renderHistory(visible);
+      renderChart(visible);
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    // Add Product Modal
+    function openAddModal() {
+      document.getElementById('add-modal-form').reset();
+      document.getElementById('add-category').value = selectedCategory !== 'Tümü' ? selectedCategory : 'Genel';
+      const modal = document.getElementById('add-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('add-url').focus(), 30);
+    }
+
+    function closeAddModal() {
+      const modal = document.getElementById('add-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('add-url').addEventListener('input', (e) => {
+      const detected = detectStoreFromUrl(e.target.value);
+      if (detected) {
+        document.getElementById('add-store').value = detected;
+      }
+    });
+
+    document.getElementById('btn-add-product').addEventListener('click', openAddModal);
+    document.getElementById('add-modal-close').addEventListener('click', closeAddModal);
+    document.getElementById('add-modal-cancel').addEventListener('click', closeAddModal);
+    document.getElementById('add-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'add-modal') closeAddModal();
+    });
+
+    document.getElementById('add-modal-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const url = document.getElementById('add-url').value.trim();
+      const name = document.getElementById('add-name').value.trim();
+      const store = document.getElementById('add-store').value.trim() || detectStoreFromUrl(url);
+      const category = document.getElementById('add-category').value.trim() || 'Genel';
+      const note = document.getElementById('add-note').value.trim();
+      const price = parsePriceInput(document.getElementById('add-price').value);
+
+      if (!name) {
+        showToast('Lütfen bir ürün adı gir.', 'error');
+        return;
+      }
+      if (price === null || price <= 0) {
+        showToast('Lütfen geçerli ve 0’dan büyük bir fiyat gir.', 'error');
+        return;
+      }
+
+      const now = new Date().toISOString();
+      const newId = state.nextId++;
+      state.products.push({
+        id: newId,
+        name,
+        store,
+        category,
+        url,
+        price,
+        previousPrice: null,
+        note,
+        updatedAt: now
+      });
+      state.history.push({
+        id: 'h-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        productId: newId,
+        productName: name,
+        oldPrice: null,
+        newPrice: price,
+        note: 'İlk fiyat kaydı',
+        timestamp: now
+      });
+
+      saveState();
+      closeAddModal();
+      renderAll();
+      showToast(`${name} listeye eklendi.`, 'success');
+    });
+
+    // Update Price Modal
+    function openUpdateModal(productId) {
+      const product = state.products.find(p => p.id === productId);
+      if (!product) return;
+      activeModalProductId = productId;
+      document.getElementById('modal-product-title').textContent = product.name.trim() || `Ürün ${productId + 1}`;
+      document.getElementById('modal-current-price').textContent = formatTRY(product.price);
+      const priceInput = document.getElementById('modal-new-price');
+      priceInput.value = typeof product.price === 'number' ? String(product.price).replace('.', ',') : '';
+      document.getElementById('modal-note').value = '';
+      updateModalDiffPreview();
+
+      const modal = document.getElementById('update-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => {
+        priceInput.focus();
+        priceInput.select();
+      }, 30);
+    }
+
+    function closeUpdateModal() {
+      activeModalProductId = null;
+      const modal = document.getElementById('update-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateModalDiffPreview() {
+      const preview = document.getElementById('modal-diff-preview');
+      if (activeModalProductId === null) return;
+      const product = state.products.find(p => p.id === activeModalProductId);
+      if (!product) return;
+      const next = parsePriceInput(document.getElementById('modal-new-price').value);
+      if (next === null) {
+        preview.textContent = '';
+        return;
+      }
+      if (typeof product.price !== 'number') {
+        preview.className = 'text-xs font-medium text-slate-600 min-h-4';
+        preview.textContent = `Başlangıç fiyatı olarak ${formatTRY(next)} kaydedilecek.`;
+        return;
+      }
+      const diff = next - product.price;
+      if (diff === 0) {
+        preview.className = 'text-xs font-medium text-slate-500 min-h-4';
+        preview.textContent = 'Fiyatta değişiklik yok.';
+      } else if (diff < 0) {
+        preview.className = 'text-xs font-semibold text-emerald-700 min-h-4';
+        preview.textContent = `↓ ${formatTRY(Math.abs(diff))} indirim uygulanacak.`;
+      } else {
+        preview.className = 'text-xs font-semibold text-rose-700 min-h-4';
+        preview.textContent = `↑ ${formatTRY(diff)} fiyat artışı kaydedilecek.`;
+      }
+    }
+
+    document.getElementById('modal-close').addEventListener('click', closeUpdateModal);
+    document.getElementById('modal-cancel').addEventListener('click', closeUpdateModal);
+    document.getElementById('modal-new-price').addEventListener('input', updateModalDiffPreview);
+    document.getElementById('update-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'update-modal') closeUpdateModal();
+    });
+
+    document.getElementById('modal-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (activeModalProductId === null) return;
+      const product = state.products.find(p => p.id === activeModalProductId);
+      if (!product) return;
+
+      const newPrice = parsePriceInput(document.getElementById('modal-new-price').value);
+      if (newPrice === null || newPrice <= 0) {
+        showToast('Lütfen geçerli ve 0’dan büyük bir fiyat gir.', 'error');
+        return;
+      }
+
+      const oldPrice = typeof product.price === 'number' ? product.price : null;
+      const note = document.getElementById('modal-note').value.trim();
+      const now = new Date().toISOString();
+
+      product.previousPrice = oldPrice;
+      product.price = newPrice;
+      product.updatedAt = now;
+
+      state.history.push({
+        id: 'h-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        productId: product.id,
+        productName: product.name.trim() || `Ürün ${product.id + 1}`,
+        oldPrice,
+        newPrice,
+        note,
+        timestamp: now
+      });
+
+      saveState();
+      closeUpdateModal();
+      renderAll();
+
+      if (oldPrice !== null && newPrice < oldPrice) {
+        showToast(`${product.name || 'Ürün'} fiyatı ${formatTRY(oldPrice - newPrice)} düştü!`, 'success');
+      } else if (oldPrice !== null && newPrice > oldPrice) {
+        showToast(`${product.name || 'Ürün'} fiyatı ${formatTRY(newPrice - oldPrice)} arttı.`, 'info');
+      } else {
+        showToast(`${product.name || 'Ürün'} fiyatı güncellendi.`, 'success');
+      }
+    });
+
+    // Category filter clicks
+    document.getElementById('category-filters').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-category]');
+      if (!btn) return;
+      selectedCategory = btn.dataset.category;
+      renderAll();
+    });
+
+    // Product grid delegation
+    document.getElementById('products-grid').addEventListener('click', (e) => {
+      const addBtn = e.target.closest('[data-action="open-add"]');
+      if (addBtn) {
+        openAddModal();
+        return;
+      }
+      const updateBtn = e.target.closest('[data-action="open-update"]');
+      if (updateBtn) {
+        openUpdateModal(Number(updateBtn.dataset.id));
+        return;
+      }
+      const delBtn = e.target.closest('[data-action="delete-product"]');
+      if (delBtn) {
+        const id = Number(delBtn.dataset.id);
+        const removed = state.products.find(p => p.id === id);
+        state.products = state.products.filter(p => p.id !== id);
+        state.history = state.history.filter(h => h.productId !== id);
+        saveState();
+        renderAll();
+        showToast(`${removed?.name || 'Ürün'} listeden silindi.`, 'info');
+      }
+    });
+
+    document.getElementById('products-grid').addEventListener('input', (e) => {
+      const target = e.target;
+      const field = target.dataset.field;
+      const id = Number(target.dataset.id);
+      if (!field || isNaN(id)) return;
+
+      const product = state.products.find(p => p.id === id);
+      if (!product) return;
+      product[field] = target.value;
+
+      if (field === 'url') {
+        const detected = detectStoreFromUrl(target.value);
+        if (detected) {
+          product.store = detected;
+          const storeEl = document.getElementById(`store-${id}`);
+          if (storeEl) storeEl.value = detected;
+        }
+      }
+      saveState();
+      const visible = getVisibleProducts();
+      renderVerdict(visible, getComparison(visible));
+      renderChart(visible);
+    });
+
+    document.getElementById('products-grid').addEventListener('change', (e) => {
+      const target = e.target;
+      if (['url', 'name', 'store', 'category'].includes(target.dataset.field)) {
+        renderAll();
+      }
+    });
+
+    // Header actions
+    document.getElementById('btn-load-sample').addEventListener('click', () => {
+      state = createInitialState();
+      selectedCategory = 'Tümü';
+      saveState();
+      renderAll();
+      showToast('Kayıtlı başlangıç ürünleri yüklendi.', 'info');
+    });
+
+    document.getElementById('btn-reset-all').addEventListener('click', () => {
+      state = createEmptyState();
+      selectedCategory = 'Tümü';
+      saveState();
+      renderAll();
+      showToast('Tüm ürünler temizlendi. Yeni ürün linki ekleyebilirsin.', 'info');
+    });
+
+    document.getElementById('btn-clear-history').addEventListener('click', () => {
+      state.history = [];
+      saveState();
+      renderAll();
+      showToast('Güncelleme geçmişi silindi.', 'info');
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'urun-fiyat-takip.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Veriler JSON olarak indirildi.', 'success');
+    });
+
+    document.getElementById('input-import-json').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          state = normalizeState(parsed);
+          selectedCategory = 'Tümü';
+          saveState();
+          renderAll();
+          showToast('JSON dosyası başarıyla içe aktarıldı.', 'success');
+        } catch {
+          showToast('Dosya okunamadı. Geçerli bir JSON seç.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    async function syncFromPricesJson(showMsg = false) {
+      try {
+        const res = await fetch('./prices.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return false;
+        const remote = await res.json();
+        if (remote && (Array.isArray(remote.products) || Array.isArray(remote.shoes))) {
+          state = normalizeState(remote);
+          saveState(false);
+          renderAll();
+          if (showMsg) showToast('Güncel prices.json verileri yüklendi.', 'success');
+          return true;
+        }
+      } catch {}
+      return false;
+    }
+
+    document.getElementById('btn-refresh-live').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-refresh-live');
+      const prevHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.textContent = 'Kontrol ediliyor...';
+      try {
+        const res = await fetch('/api/refresh', { method: 'POST' });
+        if (res.ok) {
+          const payload = await res.json();
+          if (payload && payload.data) {
+            state = normalizeState(payload.data);
+            saveState(false);
+            renderAll();
+            const updatedCount = (payload.results || []).filter(r => r.status === 'updated').length;
+            const errorCount = (payload.results || []).filter(r => r.status === 'error').length;
+            if (updatedCount > 0) showToast(`${updatedCount} ürünün fiyatı güncellendi!`, 'success');
+            else if (errorCount > 0) showToast('Kontrol tamamlandı; bazı linklerden fiyat okunamadı.', 'error');
+            else showToast('Fiyatlarda değişiklik yok.', 'info');
+            return;
+          }
+        }
+        const ok = await syncFromPricesJson(true);
+        if (!ok) showToast('Canlı kontrol için server.py üzerinden açabilirsin.', 'info');
+      } catch {
+        const ok = await syncFromPricesJson(true);
+        if (!ok) showToast('Canlı kontrol için server.py üzerinden açabilirsin.', 'info');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = prevHtml;
+        if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+      }
+    });
+
+    // İlk çizim ve otomatik prices.json senkronizasyonu
+    renderAll();
+    syncFromPricesJson(false);
+  </script>
+</body>
+</html>

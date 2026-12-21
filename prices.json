@@ -1,0 +1,49 @@
+{
+  "isSample": false,
+  "nextId": 2,
+  "lastCheckedAt": "2026-12-22T00:09:00+03:00",
+  "products": [
+    {
+      "id": 0,
+      "name": "Nike Court Vision Lo DH2987-100 Beyaz",
+      "store": "Trendyol (BUECKA)",
+      "category": "Ayakkabı",
+      "url": "https://www.trendyol.com/nike/court-vision-lo-dh2987-100-beyaz-erkek-ayakkabi-p-148319579?boutiqueId=61&merchantId=832720",
+      "price": 3999.0,
+      "previousPrice": null,
+      "note": "Ücretsiz kargo · Son 1 ürün (38 beden fiyatı)",
+      "updatedAt": "2026-12-22T00:09:00+03:00"
+    },
+    {
+      "id": 1,
+      "name": "Nike Air Force 1 '07 CW2288-111 Beyaz",
+      "store": "Sneaks Up",
+      "category": "Ayakkabı",
+      "url": "https://www.sneaksup.com/nike-air-force-1-07-cw2288-111-sneaker-p-66843",
+      "price": 6374.15,
+      "previousPrice": null,
+      "note": "Liste: 7.499,00 ₺ (%15 indirim) · 5.000 ₺ üzeri ücretsiz kargo",
+      "updatedAt": "2026-12-22T00:09:00+03:00"
+    }
+  ],
+  "history": [
+    {
+      "id": "init-0",
+      "productId": 0,
+      "productName": "Nike Court Vision Lo DH2987-100 Beyaz",
+      "oldPrice": null,
+      "newPrice": 3999.0,
+      "note": "Trendyol üzerinden ilk fiyat kaydı",
+      "timestamp": "2026-12-22T00:09:00+03:00"
+    },
+    {
+      "id": "init-1",
+      "productId": 1,
+      "productName": "Nike Air Force 1 '07 CW2288-111 Beyaz",
+      "oldPrice": null,
+      "newPrice": 6374.15,
+      "note": "Sneaks Up üzerinden ilk fiyat kaydı (%15 indirimli)",
+      "timestamp": "2026-12-22T00:09:00+03:00"
+    }
+  ]
+}
