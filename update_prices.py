@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""prices.json içindeki tüm ürün linklerinin güncel fiyatlarını çekip günceller."""
+"""links.txt içindeki tüm ürün linklerini okuyup fiyat ve başlıkları prices.json dosyasına yazar."""
 
 from __future__ import annotations
 
@@ -10,12 +10,14 @@ import sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import requests
 from bs4 import BeautifulSoup
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_FILE = BASE_DIR / "prices.json"
+LINKS_FILE = BASE_DIR / "links.txt"
 TR_TZ = timezone(timedelta(hours=3))
 
 HEADERS = {
@@ -28,9 +30,43 @@ HEADERS = {
     "Accept-Language": "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7",
 }
 
+STORE_MAP = {
+    "trendyol.com": "Trendyol",
+    "hepsiburada.com": "Hepsiburada",
+    "amazon.com.tr": "Amazon",
+    "amazon.com": "Amazon",
+    "n11.com": "n11",
+    "sneaksup.com": "Sneaks Up",
+    "superstep.com": "SuperStep",
+    "nike.com": "Nike",
+    "adidas.com": "Adidas",
+    "puma.com": "Puma",
+    "boyner.com": "Boyner",
+    "flo.com": "FLO",
+    "decathlon.com": "Decathlon",
+    "vatanbilgisayar.com": "Vatan Bilgisayar",
+    "mediamarkt.com": "MediaMarkt",
+    "teknosa.com": "Teknosa",
+    "zara.com": "Zara",
+    "lcw.com": "LC Waikiki",
+    "defacto.com": "DeFacto",
+}
+
 
 def now_iso() -> str:
     return datetime.now(TR_TZ).isoformat(timespec="seconds")
+
+
+def detect_store(url: str) -> str:
+    try:
+        host = urlparse(url).hostname or ""
+        host = host.lower().removeprefix("www.")
+        for key, name in STORE_MAP.items():
+            if key in host:
+                return name
+        return host.split(".")[0].capitalize() if host else "Mağaza"
+    except Exception:
+        return "Mağaza"
 
 
 def parse_price(value: Any) -> float | None:
@@ -64,6 +100,22 @@ def parse_price(value: Any) -> float | None:
     except ValueError:
         return None
     return round(num, 2) if num > 0 else None
+
+
+def extract_title(soup: BeautifulSoup, fallback: str) -> str:
+    for attrs in ({"property": "og:title"}, {"name": "twitter:title"}):
+        tag = soup.find("meta", attrs=attrs)
+        if tag and tag.get("content"):
+            title = tag["content"].strip()
+            title = re.sub(r"\s*[-|–]\s*(Trendyol|Hepsiburada|Sneaks Up|n11|Amazon.*|Boyner).*$", "", title, flags=re.I)
+            if title:
+                return title[:90]
+    if soup.title and soup.title.string:
+        title = soup.title.string.strip()
+        title = re.sub(r"\s*[-|–]\s*(Trendyol|Hepsiburada|Sneaks Up|n11|Amazon.*|Boyner).*$", "", title, flags=re.I)
+        if title:
+            return title[:90]
+    return fallback
 
 
 def extract_from_json_ld(soup: BeautifulSoup) -> float | None:
@@ -169,7 +221,6 @@ def extract_store_specific(url: str, html: str, soup: BeautifulSoup) -> float | 
                 if p is not None:
                     return p
 
-    # Genel fiyat seçici yedek
     for sel in ("[itemprop='price']", ".product-price", ".current-price", ".sale-price"):
         el = soup.select_one(sel)
         if el:
@@ -181,15 +232,16 @@ def extract_store_specific(url: str, html: str, soup: BeautifulSoup) -> float | 
     return None
 
 
-def fetch_price(url: str, timeout: int = 20) -> tuple[float | None, str]:
+def fetch_product(url: str, fallback_name: str, timeout: int = 20) -> tuple[float | None, str, str]:
     try:
         resp = requests.get(url, headers=HEADERS, timeout=timeout)
         resp.raise_for_status()
     except requests.RequestException as exc:
-        return None, f"Bağlantı hatası: {exc}"
+        return None, fallback_name, f"Bağlantı hatası: {exc}"
 
     html = resp.text
     soup = BeautifulSoup(html, "html.parser")
+    title = extract_title(soup, fallback_name)
 
     for method_name, extractor in (
         ("JSON-LD", lambda: extract_from_json_ld(soup)),
@@ -198,35 +250,79 @@ def fetch_price(url: str, timeout: int = 20) -> tuple[float | None, str]:
     ):
         price = extractor()
         if price is not None:
-            return price, f"{method_name} üzerinden okundu"
+            return price, title, f"{method_name} üzerinden okundu"
 
-    return None, "Sayfa açıldı ama fiyat alanı bulunamadı (site koruması veya yapı değişikliği olabilir)."
+    return None, title, "Sayfa açıldı ama fiyat alanı bulunamadı."
+
+
+def read_links() -> list[str]:
+    if not LINKS_FILE.exists():
+        return []
+    links: list[str] = []
+    seen: set[str] = set()
+    for line in LINKS_FILE.read_text(encoding="utf-8").splitlines():
+        url = line.strip()
+        if not url or url.startswith("#"):
+            continue
+        if not url.startswith(("http://", "https://")):
+            url = "https://" + url
+        if url not in seen:
+            seen.add(url)
+            links.append(url)
+    return links
 
 
 def update_all(dry_run: bool = False) -> dict[str, Any]:
-    if not DATA_FILE.exists():
-        raise FileNotFoundError(f"Veri dosyası bulunamadı: {DATA_FILE}")
+    if DATA_FILE.exists():
+        data = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+    else:
+        data = {"isSample": False, "nextId": 0, "products": [], "history": []}
 
-    data = json.loads(DATA_FILE.read_text(encoding="utf-8"))
-    products = data.get("products")
-    if products is None and isinstance(data.get("shoes"), list):
-        products = data["shoes"]
-        data["products"] = products
+    existing_products = data.get("products") or []
+    by_url = {(p.get("url") or "").strip(): p for p in existing_products if p.get("url")}
+    next_id = max([int(p.get("id", -1)) for p in existing_products] + [int(data.get("nextId", 0)) - 1]) + 1
+
+    links = read_links()
+    if links:
+        synced_products = []
+        for url in links:
+            if url in by_url:
+                synced_products.append(by_url[url])
+            else:
+                synced_products.append(
+                    {
+                        "id": next_id,
+                        "name": f"{detect_store(url)} Ürünü",
+                        "store": detect_store(url),
+                        "category": "Genel",
+                        "url": url,
+                        "price": None,
+                        "previousPrice": None,
+                        "note": "links.txt üzerinden eklendi",
+                        "updatedAt": None,
+                    }
+                )
+                next_id += 1
+        data["products"] = synced_products
+        data["nextId"] = next_id
 
     timestamp = now_iso()
     results = []
     any_changed = False
 
-    for product in products or []:
+    for product in data.get("products", []):
         url = (product.get("url") or "").strip()
-        name = product.get("name") or f"Ürün {product.get('id', 0) + 1}"
+        fallback_name = product.get("name") or f"Ürün {product.get('id', 0) + 1}"
         if not url:
-            results.append({"id": product.get("id"), "name": name, "status": "skipped", "message": "URL boş"})
             continue
 
-        new_price, info = fetch_price(url)
+        new_price, title, info = fetch_product(url, fallback_name)
+        if title and (not product.get("name") or product["name"].endswith("Ürünü")):
+            product["name"] = title
+            any_changed = True
+
         if new_price is None:
-            results.append({"id": product.get("id"), "name": name, "status": "error", "message": info})
+            results.append({"id": product.get("id"), "name": product["name"], "status": "error", "message": info})
             continue
 
         old_price = product.get("price")
@@ -241,34 +337,17 @@ def update_all(dry_run: bool = False) -> dict[str, Any]:
                 {
                     "id": f"auto-{product.get('id')}-{int(datetime.now(TR_TZ).timestamp())}",
                     "productId": product.get("id"),
-                    "productName": name,
+                    "productName": product["name"],
                     "oldPrice": old_price,
                     "newPrice": new_price,
                     "note": f"Otomatik güncelleme ({info})",
                     "timestamp": timestamp,
                 }
             )
-            results.append(
-                {
-                    "id": product.get("id"),
-                    "name": name,
-                    "status": "updated",
-                    "oldPrice": old_price,
-                    "newPrice": new_price,
-                    "message": f"Fiyat güncellendi: {old_price} -> {new_price} TL",
-                }
-            )
+            results.append({"id": product.get("id"), "name": product["name"], "status": "updated", "message": f"{old_price} -> {new_price} TL"})
         else:
             product["updatedAt"] = timestamp
-            results.append(
-                {
-                    "id": product.get("id"),
-                    "name": name,
-                    "status": "unchanged",
-                    "price": new_price,
-                    "message": f"Değişiklik yok ({new_price} TL)",
-                }
-            )
+            results.append({"id": product.get("id"), "name": product["name"], "status": "unchanged", "message": f"Değişiklik yok ({new_price} TL)"})
 
     data["lastCheckedAt"] = timestamp
     if not dry_run:
@@ -278,10 +357,9 @@ def update_all(dry_run: bool = False) -> dict[str, Any]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Ürün fiyatlarını kontrol et ve prices.json dosyasını güncelle.")
-    parser.add_argument("--dry-run", action="store_true", help="Dosyayı değiştirmeden sadece sonucu yazdır.")
+    parser = argparse.ArgumentParser(description="links.txt ürünlerini kontrol edip prices.json dosyasını güncelle.")
+    parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
-
     summary = update_all(dry_run=args.dry_run)
     print(f"[{summary['checkedAt']}] Kontrol tamamlandı:")
     for item in summary["results"]:
