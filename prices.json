@@ -1,29 +1,29 @@
 {
   "isSample": false,
-  "nextId": 2,
-  "lastCheckedAt": "2026-12-22T00:09:00+03:00",
+  "nextId": 4,
+  "lastCheckedAt": "2026-12-22T00:43:15+03:00",
   "products": [
     {
-      "id": 0,
-      "name": "Nike Court Vision Lo DH2987-100 Beyaz",
-      "store": "Trendyol (BUECKA)",
-      "category": "Ayakkabı",
-      "url": "https://www.trendyol.com/nike/court-vision-lo-dh2987-100-beyaz-erkek-ayakkabi-p-148319579?boutiqueId=61&merchantId=832720",
-      "price": 3999.0,
+      "id": 2,
+      "name": "758532 5019S  ORJİNAL GARRET TURBO FORD TRANSİT CONNECT 1.8 TDCI 14344 |  | 6G9Q6K682AA",
+      "store": "Osmanliturbo",
+      "category": "Genel",
+      "url": "https://www.osmanliturbo.com.tr/urun/758532-5019s-orjinal-garret-turbo-ford-connect-18-tdci-110ps-/",
+      "price": 755.0,
       "previousPrice": null,
-      "note": "Ücretsiz kargo · Son 1 ürün (38 beden fiyatı)",
-      "updatedAt": "2026-12-22T00:09:00+03:00"
+      "note": "links.txt üzerinden eklendi",
+      "updatedAt": "2026-12-22T00:43:15+03:00"
     },
     {
-      "id": 1,
-      "name": "Nike Air Force 1 '07 CW2288-111 Beyaz",
-      "store": "Sneaks Up",
-      "category": "Ayakkabı",
-      "url": "https://www.sneaksup.com/nike-air-force-1-07-cw2288-111-sneaker-p-66843",
-      "price": 6374.15,
+      "id": 3,
+      "name": "834009-5001S  ORJINAL TURBO  SUBARU  FORESTER 2.0 D IMPREZA 2.0 L  144 |  | 14411AA940",
+      "store": "Osmanliturbo",
+      "category": "Genel",
+      "url": "https://www.osmanliturbo.com.tr/urun/834009-5001s-orjinal-turbo-subaru-forester-20-d-impreza-147ps--/",
+      "price": 166.0,
       "previousPrice": null,
-      "note": "Liste: 7.499,00 ₺ (%15 indirim) · 5.000 ₺ üzeri ücretsiz kargo",
-      "updatedAt": "2026-12-22T00:09:00+03:00"
+      "note": "links.txt üzerinden eklendi",
+      "updatedAt": "2026-12-22T00:43:15+03:00"
     }
   ],
   "history": [
@@ -44,6 +44,24 @@
       "newPrice": 6374.15,
       "note": "Sneaks Up üzerinden ilk fiyat kaydı (%15 indirimli)",
       "timestamp": "2026-12-22T00:09:00+03:00"
+    },
+    {
+      "id": "auto-2-1797889397",
+      "productId": 2,
+      "productName": "758532 5019S  ORJİNAL GARRET TURBO FORD TRANSİT CONNECT 1.8 TDCI 14344 |  | 6G9Q6K682AA",
+      "oldPrice": null,
+      "newPrice": 755.0,
+      "note": "Otomatik güncelleme (JSON-LD üzerinden okundu)",
+      "timestamp": "2026-12-22T00:43:15+03:00"
+    },
+    {
+      "id": "auto-3-1797889398",
+      "productId": 3,
+      "productName": "834009-5001S  ORJINAL TURBO  SUBARU  FORESTER 2.0 D IMPREZA 2.0 L  144 |  | 14411AA940",
+      "oldPrice": null,
+      "newPrice": 166.0,
+      "note": "Otomatik güncelleme (JSON-LD üzerinden okundu)",
+      "timestamp": "2026-12-22T00:43:15+03:00"
     }
   ]
 }
