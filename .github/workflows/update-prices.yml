@@ -1,9 +1,13 @@
 name: Fiyatlari Otomatik Guncelle
 
 on:
+  push:
+    paths:
+      - "links.txt"
   schedule:
     - cron: "0 */6 * * *"
   workflow_dispatch:
+
 
 permissions:
   contents: write
